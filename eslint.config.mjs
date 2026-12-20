@@ -26,5 +26,14 @@ export default defineConfig([
             "func-names": "warn",
             "no-console": "off"
         }
+    },
+    {
+        files: ["test/**/*.js"],
+        languageOptions: {
+            globals: {
+                ...globals.node,
+                ...globals.mocha,
+            },
+        },
     }
 ]);

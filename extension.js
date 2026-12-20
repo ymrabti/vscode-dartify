@@ -4,6 +4,7 @@ const fs = require("fs");
 const path = require("path");
 const JsonToDartClassInfo = require("@src/get_infos");
 const { yesPlease, nooThanks } = require("@src/index");
+const { getDartifyOptions } = require("@src/settings");
 const { writeGeneratedFiles } = require("@src/write_files");
 const {
   generateClasses,
@@ -34,14 +35,66 @@ function flutterProjectName() {
   return match ? match[1] : null;
 }
 
+async function resolveEditor(uri) {
+  const activeEditor = vscode.window.activeTextEditor;
+  if (!(uri instanceof vscode.Uri)) {
+    return activeEditor;
+  }
+  if (activeEditor && activeEditor.document.uri.toString() === uri.toString()) {
+    return activeEditor;
+  }
+  const document = await vscode.workspace.openTextDocument(uri);
+  return vscode.window.showTextDocument(document);
+}
+
+async function askFormsMode(formsMode) {
+  if (formsMode === "models") {
+    return nooThanks;
+  }
+  if (formsMode === "forms") {
+    return yesPlease;
+  }
+  return vscode.window.showQuickPick([nooThanks, yesPlease], {
+    title: "Generate Pharmagest forms 📃 (No Thanks = models only)",
+  });
+}
+
+async function askSeparateFiles(separateFiles, currentFilePath) {
+  if (separateFiles === "single") {
+    return nooThanks;
+  }
+  if (separateFiles === "separate") {
+    return yesPlease;
+  }
+  const separateChoices =
+    path.extname(currentFilePath) === ".json"
+      ? [yesPlease, nooThanks]
+      : [nooThanks, yesPlease];
+  return vscode.window.showQuickPick(separateChoices, {
+    title: "Generate Separate Files 🖇️",
+  });
+}
+
 /**
  * @param {vscode.ExtensionContext} context
  */
 function activate(context) {
   let disposable1 = vscode.commands.registerCommand(
     "dartify.parseJson",
-    async function disposable01() {
-      const editor = vscode.window.activeTextEditor;
+    async function disposable01(uri) {
+      const config = getDartifyOptions(
+        vscode.workspace.getConfiguration("dartify"),
+      );
+      let editor;
+      try {
+        editor = await resolveEditor(uri);
+      } catch (error) {
+        output.appendLine(
+          error instanceof Error ? error.stack || error.message : String(error),
+        );
+        vscode.window.showErrorMessage("Unable to open the selected file.");
+        return;
+      }
 
       if (!editor) {
         vscode.window.showErrorMessage("No active editor found.");
@@ -51,29 +104,25 @@ function activate(context) {
       const selection = editor.selection;
       const textSelected = editor.document.getText(selection);
       const textt = !textSelected ? text : textSelected;
-      output.show(true);
+      if (config.outputChannel === "show") {
+        output.show(true);
+      } else if (config.outputChannel === "focus") {
+        output.show(false);
+      }
       try {
         const json = JSON.parse(textt.trim());
         const className = await vscode.window.showInputBox({
           placeHolder: "Entry class name",
           prompt: "Enter class name",
-          value: "DartifyGeneratedCode",
+          value: config.defaultClassName,
         });
         const projectName = flutterProjectName();
         if (className) {
-          const useForms = await vscode.window.showQuickPick(
-            [nooThanks, yesPlease],
-            {
-              title: "Generate Pharmagest forms 📃 (No Thanks = models only)",
-            },
-          );
-          const separateChoices = [yesPlease, nooThanks];
+          const useForms = await askFormsMode(config.formsMode);
           const currentFilePath = editor.document.uri.fsPath;
-          const useSeparate = await vscode.window.showQuickPick(
-            path.extname(currentFilePath) === ".json"
-              ? separateChoices
-              : separateChoices.reverse(),
-            { title: "Generate Separate Files 🖇️" },
+          const useSeparate = await askSeparateFiles(
+            config.separateFiles,
+            currentFilePath,
           );
           const dartData = new JsonToDartClassInfo(json, className, (message) =>
             output.appendLine(message),

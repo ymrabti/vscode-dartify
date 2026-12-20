@@ -48,14 +48,17 @@
         "Snippets",
         "Programming Languages"
     ],
-    "activationEvents": [],
+    "activationEvents": [
+        "onCommand:dartify.parseJson"
+    ],
     "main": "./extension.js",
     "contributes": {
         "commands": [
             {
                 "command": "dartify.parseJson",
                 "title": "DARTIFY: Generate classes",
-                "shortTitle": "dartify-genclasses"
+                "shortTitle": "dartify-genclasses",
+                "icon": "$(file-code)"
             }
         ],
         "keybindings": [
@@ -63,7 +66,78 @@
                 "command": "dartify.parseJson",
                 "key": "ctrl+shift+alt+t"
             }
-        ]
+        ],
+        "menus": {
+            "editor/context": [
+                {
+                    "command": "dartify.parseJson",
+                    "when": "editorTextFocus && editorLangId == json",
+                    "group": "navigation"
+                }
+            ],
+            "explorer/context": [
+                {
+                    "command": "dartify.parseJson",
+                    "when": "resourceExtname == .json",
+                    "group": "dartify"
+                }
+            ]
+        },
+        "configuration": {
+            "title": "Dartify",
+            "properties": {
+                "dartify.defaultClassName": {
+                    "type": "string",
+                    "default": "DartifyGeneratedCode",
+                    "description": "Default value in the entry class name input box."
+                },
+                "dartify.formsMode": {
+                    "type": "string",
+                    "enum": [
+                        "prompt",
+                        "models",
+                        "forms"
+                    ],
+                    "enumDescriptions": [
+                        "Ask whether to generate Pharmagest forms.",
+                        "Generate models only (No Thanks).",
+                        "Generate Pharmagest forms (Yes Please)."
+                    ],
+                    "default": "prompt",
+                    "description": "Controls whether Pharmagest form files are generated."
+                },
+                "dartify.separateFiles": {
+                    "type": "string",
+                    "enum": [
+                        "prompt",
+                        "single",
+                        "separate"
+                    ],
+                    "enumDescriptions": [
+                        "Ask whether to write separate files.",
+                        "Replace the editor buffer with the generated Dart (No Thanks).",
+                        "Write Dart files next to the JSON (Yes Please; requires a JSON document)."
+                    ],
+                    "default": "prompt",
+                    "description": "Controls whether Dart files are written separately next to the JSON."
+                },
+                "dartify.outputChannel": {
+                    "type": "string",
+                    "enum": [
+                        "show",
+                        "focus",
+                        "hidden"
+                    ],
+                    "enumDescriptions": [
+                        "Reveal the Dartify output channel without taking focus.",
+                        "Reveal the Dartify output channel and take focus.",
+                        "Do not reveal the Dartify output channel."
+                    ],
+                    "default": "show",
+                    "description": "Controls the Dartify output channel when generation starts."
+                }
+            }
+        }
     },
     "devDependencies": {
         "@types/glob": "^7.2.0",

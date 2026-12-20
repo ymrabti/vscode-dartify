@@ -18,6 +18,7 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 - `sorty` returns a new list; only `$` fields get comparators and `searchFields()` entries.
 
 ### Added
+- Extension settings (`dartify.defaultClassName`, `dartify.formsMode`, `dartify.separateFiles`, `dartify.outputChannel`), editor and Explorer context menu entries for JSON, a command icon, and an explicit `onCommand` activation event.
 - Value enums for small sets of distinct strings in a list, with `wireName` / `fromWire`.
 - Heterogeneous lists become `List<dynamic>` with a warning in the Dartify channel.
 - Class-name collisions get a numeric suffix (`Profile2`).

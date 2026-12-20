@@ -4,7 +4,18 @@ Turn the JSON in the active editor into Dart models: a class, a field enum, valu
 
 ![Dartify](https://github.com/ymrabti/vscode-dartify/blob/master/assets/dartify_02.jpg?raw=true)
 
-Open a JSON file in a Flutter workspace, run **DARTIFY: Generate classes** (`Ctrl+Shift+Alt+T`), name the root class, then answer the two prompts. Progress and errors show up in the **Dartify** output channel (**View → Output**).
+Open a JSON file in a Flutter workspace, run **DARTIFY: Generate classes** (`Ctrl+Shift+Alt+T`), name the root class, then answer the two prompts. The command is also in the context menu of a JSON editor and of `.json` files in the Explorer. Progress and errors show up in the **Dartify** output channel (**View → Output**).
+
+## Settings
+
+Each setting defaults to the prompt-based behavior described below. Change them in **Settings → Extensions → Dartify** or in `settings.json`:
+
+| Setting | Values | Default | Effect |
+| --- | --- | --- | --- |
+| `dartify.defaultClassName` | string | `DartifyGeneratedCode` | Prefills the entry class name input box. |
+| `dartify.formsMode` | `prompt` \| `models` \| `forms` | `prompt` | `prompt` asks about Pharmagest forms; `models` and `forms` skip the prompt (No Thanks / Yes Please). |
+| `dartify.separateFiles` | `prompt` \| `single` \| `separate` | `prompt` | `prompt` asks about separate files; `single` replaces the editor buffer; `separate` writes files next to the JSON (still requires a JSON document). |
+| `dartify.outputChannel` | `show` \| `focus` \| `hidden` | `show` | Reveals the **Dartify** channel without taking focus (`show`), takes focus (`focus`), or keeps it hidden (`hidden`). |
 
 ## What you get
 
