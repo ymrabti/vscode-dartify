@@ -1,45 +1,37 @@
 const { yesPlease } = require("..");
-const { isDate,
-  isTimeOfDay,
-  isInteger,
-  getRandomIntInclusive,
-  isValidEmail,
-  isValidURL,
-  getRandomFactory,
-  removeQuestion,
-  toJsonForClass,
-  fromJsonForClass,
-  isOptionalDataType,
-  getDartFromJSON,
-  getToMAP,
-  listRegExp,
-} = require("../functions");
+const { headerImports } = require("./shared");
 
-module.exports = function generateStates({ classInfo, genForms, jsonWild, basename, projectName, useSeparate }) {
+module.exports = function generateStates({
+  classInfo,
+  genForms,
+  basename,
+  projectName,
+  useSeparate,
+}) {
+  const forms = genForms === yesPlease;
+  const headers = headerImports(projectName, {
+    forms,
+    lists: true,
+    separate: useSeparate,
+    basename,
+    material: true,
+    faker: true,
+    powerGeoJson: true,
+    classesImport: true,
+  });
   return `
-import "package:flutter/material.dart";
-import 'package:flutter/foundation.dart' show listEquals;
-import "package:${projectName}/lib.dart";
-import "package:faker/faker.dart";
-import "package:power_geojson/power_geojson.dart";
-${genForms === yesPlease ? `
-import "package:collection/collection.dart";
-import "package:flutter_screenutil/flutter_screenutil.dart";
-import "package:flutter_form_builder/flutter_form_builder.dart";
-import "package:gap/gap.dart";
-import "dart:async";
-import "package:form_plus/form_plus.dart";
-`: ''}
-${useSeparate ? `import "${basename}.enums.dart";` : ''}
-${useSeparate ? `import "${basename}.classes.dart";` : ''}
+${headers}
    
-    ${classInfo.class.map((myClass, indx) => {
-    const className = myClass.className
-    const classNameEnum = `${className}Enum`
-    const params = [...myClass.parameters].sort((a, b) => b.name.length - a.name.length);
-    return `
+    ${classInfo.class
+      .map((myClass) => {
+        const className = myClass.className;
+        const classNameEnum = `${className}Enum`;
+        const params = [...myClass.parameters];
+        return `
 
-${genForms === yesPlease ? `
+${
+  genForms === yesPlease
+    ? `
 class ScreenState${className} extends PharmagestAbstractClass<${className}> {
   ScreenState${className}({
     required super.listItems,
@@ -80,7 +72,7 @@ class ScreenState${className} extends PharmagestAbstractClass<${className}> {
   static ScreenState${className} emptyState() => ScreenState${className}(
         listItems: List.empty(),
         sortDescending: false,
-        sortFieldEnum: ${classNameEnum}.${[...params].map(e => e.name)[0]}.name,
+        sortFieldEnum: ${classNameEnum}.${[...params].map((e) => e.name)[0]}.name,
       );
       
   @override
@@ -108,13 +100,14 @@ ScreenState${className} reducerScreenClass${className}(ScreenState${className} s
   return reducer as ScreenState${className};
 }
 
-`: ''}
-
-
-      `
-  }).join("\n")
-    }
-  
-     `
+`
+    : ""
 }
 
+
+      `;
+      })
+      .join("\n")}
+  
+     `;
+};

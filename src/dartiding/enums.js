@@ -1,54 +1,38 @@
-const { yesPlease } = require('..');
-const {
-    isDate,
-    isTimeOfDay,
-    isInteger,
-    getRandomIntInclusive,
-    isValidEmail,
-    isValidURL,
-    getRandomFactory,
-    removeQuestion,
-    toJsonForClass,
-    fromJsonForClass,
-    isOptionalDataType,
-    getDartFromJSON,
-    getToMAP,
-    listRegExp,
-} = require('../functions');
+const { toDartStringLiteral } = require("../functions");
+const { lines } = require("./shared");
 
-module.exports = function generateEnums({
-    classInfo,
-    genForms,
-    jsonWild,
-    basename,
-    projectName,
-    useSeparate,
-}) {
+module.exports = function generateEnums({ classInfo }) {
+  const fieldEnums = classInfo.class.map((myClass) => {
+    const classNameEnum = `${myClass.className}Enum`;
     return `
 
-    
-    ${classInfo.class
-        .map((myClass, indx) => {
-            const className = myClass.className;
-            const classNameEnum = `${className}Enum`;
-            const params = [...myClass.parameters].sort((a, b) => b.name.length - a.name.length);
-            return `
-
-
-
 enum ${classNameEnum}{
-    ${params
-        .map((parameter) => {
-            const paramName = parameter.name;
-            return `${paramName},`;
-        })
-        .join('\n')}
+    ${lines(myClass.parameters, (parameter) => `${parameter.name},`)}
     none,
 }
 
       `;
-        })
-        .join('\n')}
+  });
+  const valueEnums = (classInfo.valueEnums || []).map(
+    (valueEnum) => `enum ${valueEnum.name} {
+    ${valueEnum.values
+      .map(({ member, value }) => `${member}(${toDartStringLiteral(value)})`)
+      .join(",\n    ")};
+
+    const ${valueEnum.name}(this.wireName);
+    final String wireName;
+
+    static ${valueEnum.name} fromWire(String value) =>
+        ${valueEnum.name}.values.firstWhere((e) => e.wireName == value);
+}
+`,
+  );
+  return `
+
+    
+    ${fieldEnums.join("\n")}
+
+${valueEnums.join("\n")}
   
      `;
 };

@@ -1,101 +1,80 @@
 const { yesPlease } = require("..");
-const { isDate,
-    isTimeOfDay,
-    isInteger,
-    getRandomIntInclusive,
-    isValidEmail,
-    isValidURL,
-    getRandomFactory,
-    removeQuestion,
-    toJsonForClass,
-    fromJsonForClass,
-    isOptionalDataType,
-    getDartFromJSON,
-    getToMAP,
-    listRegExp,
-} = require("../functions");
+const { headerImports, lines } = require("./shared");
 
-module.exports = function generateExtensions({ classInfo, genForms, jsonWild, basename, projectName, useSeparate }) {
-    return `
-${useSeparate?`import "${basename}.enums.dart";`: ''}
-${useSeparate?`import "${basename}.classes.dart";`: ''}
+module.exports = function generateExtensions({
+  classInfo,
+  genForms,
+  basename,
+  projectName,
+  useSeparate,
+}) {
+  const headers = headerImports(projectName, {
+    separate: useSeparate,
+    basename,
+    classesImport: true,
+  });
+  const forms = genForms === yesPlease;
+  return `
+${headers}
 
-    ${classInfo.class.map((myClass, indx) => {
-        const className = myClass.className
-        const classNameEnum = `${className}Enum`
-        const params = [...myClass.parameters].sort((a, b) => b.name.length - a.name.length);
+    ${classInfo.class
+      .map((myClass) => {
+        const className = myClass.className;
+        const classNameEnum = `${className}Enum`;
+        const params = [...myClass.parameters];
+        const translationCases = lines(
+          params,
+          (parameter) => `case ${classNameEnum}.${parameter.name}:
+        
+        return translate(AppTranslation.${parameter.name});`,
+        );
+        const sortBranches = lines(
+          params.filter((e) => e.sortable && e.sort),
+          (parameter) => `if(caseField == ${classNameEnum}.${parameter.name}){
+            ${parameter.dataType} akey = a.${parameter.name};
+            ${parameter.dataType} bkey = b.${parameter.name};
+            ${parameter.sort}
+          }`,
+        );
         return `
 
-
-
-${genForms === yesPlease ? `extension ${classNameEnum}X on ${classNameEnum}{
+${
+  forms
+    ? `extension ${classNameEnum}X on ${classNameEnum}{
     String get labelTranslation{
     switch(this){
-    ${params.map((parameter) => {
-            const paramName = parameter.name
-            return `case ${classNameEnum}.${paramName}:
-        
-        return translate(AppTranslation.${paramName});`
-        }).join("\n")
-
-                }
+    ${translationCases}
             default:
         return name;
             }
     }
     String get hintTranslation{
     switch(this){
-    ${params.map((parameter) => {
-                    const paramName = parameter.name
-                    return `case ${classNameEnum}.${paramName}:
-        
-        return translate(AppTranslation.${paramName});`
-                }).join("\n")
-
-                }
+    ${translationCases}
             default:
         return name;
             }
     }
-}`: ''}
+}`
+    : ""
+}
 
 extension ${className}Sort on List<${className}>{
     List<${className}> sorty(${className}Enum caseField, {bool desc = false}){
-      return this
+      // Return a new list; only fields marked with $ are sortable.
+      return List.of(this)
       ..sort((${className} a, ${className} b) {
         int fact = desc ? -1 : 1;
         
-          
-          ${params.filter(e => e.inbuilt).map((parameter) => {
-                    const paramName = parameter.name
-                    return `if(caseField == ${classNameEnum}.${paramName}){
-            // ${parameter.sortable ? 'sortable' : 'unsortable'}
-            
-            ${parameter.sort != "" ? `
-            ${parameter.dataType} akey = a.${parameter.name};
-            ${parameter.dataType} bkey = b.${parameter.name};
-            ${parameter.sort}
-          ` : ''}
-            }`
-                }).join("\n")
-            }
-          ${params.filter(e => !e.inbuilt).map((parameter) => {
-                const paramName = parameter.name
-                return `if(caseField == ${classNameEnum}.${paramName}){
-                    // ${parameter.sortable ? 'sortable' : 'unsortable'}
-                }
-            `
-            }).join("\n")
-            }
+          ${sortBranches}
             return 0;
         
       });
   }
 }
-      `
-    }).join("\n")
-        }
+      `;
+      })
+      .join("\n")}
   
-     `
-}
-
+     `;
+};

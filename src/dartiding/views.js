@@ -1,87 +1,8 @@
 const { yesPlease } = require("..");
-const { isDate,
-  isTimeOfDay,
-  isInteger,
-  getRandomIntInclusive,
-  isValidEmail,
-  isValidURL,
-  getRandomFactory,
-  removeQuestion,
-  toJsonForClass,
-  fromJsonForClass,
-  isOptionalDataType,
-  getDartFromJSON,
-  getToMAP,
-  listRegExp,
-} = require("../functions");
+const { headerImports, lines } = require("./shared");
 
-module.exports = function generateViews({ classInfo, genForms, jsonWild, basename, projectName, useSeparate }) {
-  return `
-import "package:flutter/material.dart";
-import 'package:flutter/foundation.dart' show listEquals;
-import "package:${projectName}/lib.dart";
-import "package:faker/faker.dart";
-import "package:power_geojson/power_geojson.dart";
-${genForms === yesPlease ? `
-import "package:collection/collection.dart";
-import "package:flutter_screenutil/flutter_screenutil.dart";
-import "package:flutter_form_builder/flutter_form_builder.dart";
-import "package:gap/gap.dart";
-import "dart:async";
-import "package:form_plus/form_plus.dart";
-`: ''}
-
-${useSeparate ? `import "${basename}.enums.dart";` : ''}
-${useSeparate ? `import "${basename}.classes.dart";` : ''}
-
-    ${classInfo.class.map((myClass, indx) => {
-    const className = myClass.className
-    const classNameEnum = `${className}Enum`
-    const params = [...myClass.parameters].sort((a, b) => b.name.length - a.name.length);
-    return `
-
-
-${genForms === yesPlease ? `class ${className}_Views {
-final ${className} model;
-
-${className}_Views({required this.model});
-
-
-
-    static Widget formCreation({Map<String, Object?> initial = const {}}) {
-        return StoreBuilder<AppState>(
-        builder: (context, store) {
-            return ${className}FormCreation(
-            initial: initial,
-            submit: (${className} data) {
-                store.dispatch(PharmAction_Abstr_ChangeList(items: [data], add: true));
-                return true;
-            },
-            );
-        },
-        );
-    }
-
-
-    Widget formEdition() {
-        return StoreBuilder<AppState>(
-        builder: (context, store) {
-            return ${className}FormEdition(
-            initial: model,
-            submit: (data) {
-                store.dispatch(PharmAction_Abstr_Update(item: data));
-                return true;
-            },
-            );
-        },
-        );
-    }
-
-}`: ''}
-
-
-${genForms === yesPlease ? `
-class ${className}FormCreation extends StatefulWidget {
+function formCreationWidget(className, classNameEnum, params) {
+  return `class ${className}FormCreation extends StatefulWidget {
   const ${className}FormCreation({
     Key? key,
     this.initial = const {},
@@ -97,17 +18,16 @@ class ${className}FormCreation extends StatefulWidget {
 class _${className}FormCreationState extends State<${className}FormCreation>{
 final GlobalKey<FormBuilderState> formKey = GlobalKey<FormBuilderState>();
 final List<Widget> _formElements = [
-${params.map((parameter) => {
-      const paramName = parameter.name
-      return `${parameter.entryClass}(
-                    name: ${classNameEnum}.${paramName}.name ,
+${lines(
+  params,
+  (parameter) => `${parameter.entryClass}(
+                    name: ${classNameEnum}.${parameter.name}.name ,
                     ${parameter.additional}
-      hintText: ${classNameEnum}.${paramName}.hintTranslation ,
-      label: ${classNameEnum}.${paramName}.labelTranslation ,
+      hintText: ${classNameEnum}.${parameter.name}.hintTranslation ,
+      label: ${classNameEnum}.${parameter.name}.labelTranslation ,
       optional: ${!parameter.required},
-      ),`
-    }).join("\n")
-        }
+      ),`,
+)}
 ];
 
 
@@ -206,12 +126,11 @@ ${params.map((parameter) => {
     ),);
   }
 
+}`;
 }
-`: ''}
 
-${genForms === yesPlease ? `
-
-class ${className}FormEdition extends StatefulWidget {
+function formEditionWidget(className, classNameEnum, params) {
+  return `class ${className}FormEdition extends StatefulWidget {
   const ${className}FormEdition({
     Key? key,
     required this.initial,
@@ -232,18 +151,17 @@ final GlobalKey<FormBuilderState> formKey = GlobalKey<FormBuilderState>();
   @override
   Widget build(BuildContext context) {
   final List<Widget> editionFormElements = [
-                ${params.map((parameter) => {
-          const paramName = parameter.name
-          return `${parameter.entryClass}(
-                        name: ${classNameEnum}.${paramName}.name ,
+                ${lines(
+                  params,
+                  (parameter) => `${parameter.entryClass}(
+                        name: ${classNameEnum}.${parameter.name}.name ,
                         ${parameter.additional}
-                    hintText: ${classNameEnum}.${paramName}.hintTranslation ,
-                    label: ${classNameEnum}.${paramName}.labelTranslation ,
+                    hintText: ${classNameEnum}.${parameter.name}.hintTranslation ,
+                    label: ${classNameEnum}.${parameter.name}.labelTranslation ,
                     optional: ${!parameter.required},
                         formEdition: true,
-                      ),`
-        }).join("\n")
-        }
+                      ),`,
+                )}
             formKey.showErrors,
             ];
 
@@ -349,13 +267,88 @@ final GlobalKey<FormBuilderState> formKey = GlobalKey<FormBuilderState>();
     ),);
   }
 
+}`;
 }
-`: ''}
 
-      `
-  }).join("\n")
+module.exports = function generateViews({
+  classInfo,
+  genForms,
+  basename,
+  projectName,
+  useSeparate,
+}) {
+  const forms = genForms === yesPlease;
+  const headers = headerImports(projectName, {
+    forms,
+    lists: true,
+    separate: useSeparate,
+    basename,
+    material: true,
+    faker: true,
+    powerGeoJson: true,
+    classesImport: true,
+  });
+  return `
+${headers}
+
+    ${classInfo.class
+      .map((myClass) => {
+        const className = myClass.className;
+        const classNameEnum = `${className}Enum`;
+        const params = [...myClass.parameters];
+        return `
+
+
+${
+  genForms === yesPlease
+    ? `class ${className}_Views {
+final ${className} model;
+
+${className}_Views({required this.model});
+
+
+
+    static Widget formCreation({Map<String, Object?> initial = const {}}) {
+        return StoreBuilder<AppState>(
+        builder: (context, store) {
+            return ${className}FormCreation(
+            initial: initial,
+            submit: (${className} data) {
+                store.dispatch(PharmAction_Abstr_ChangeList(items: [data], add: true));
+                return true;
+            },
+            );
+        },
+        );
     }
-  
-     `
+
+
+    Widget formEdition() {
+        return StoreBuilder<AppState>(
+        builder: (context, store) {
+            return ${className}FormEdition(
+            initial: model,
+            submit: (data) {
+                store.dispatch(PharmAction_Abstr_Update(item: data));
+                return true;
+            },
+            );
+        },
+        );
+    }
+
+}`
+    : ""
 }
 
+
+${forms ? formCreationWidget(className, classNameEnum, params) : ""}
+
+${forms ? formEditionWidget(className, classNameEnum, params) : ""}
+
+      `;
+      })
+      .join("\n")}
+  
+     `;
+};
