@@ -33,4 +33,23 @@ suite('Other Generators Test Suite', () => {
         const result = generateStates({...data, genForms: 'Yes'});
         assert.ok(typeof result === 'string');
     });
+
+    test('sorty returns a new list and honors the $ flag', () => {
+        const json = { "name$": "Ada", "age": 22, "nom$": "09:30" };
+        const classInfo = new JsonToDartClassInfo(json, 'SortModel').result;
+        const result = generateExtensions({ ...data, classInfo, jsonWild: json });
+        assert.ok(result.includes('return List.of(this)'), 'sorty must not mutate in place');
+        assert.ok(result.includes('if(caseField == SortModelEnum.name)'));
+        assert.ok(result.includes('if(caseField == SortModelEnum.nom)'));
+        assert.ok(!result.includes('if(caseField == SortModelEnum.age)'));
+    });
+
+    test('Time sort scales hours to minutes', () => {
+        const json = { "nom$": "09:30" };
+        const classInfo = new JsonToDartClassInfo(json, 'SortModel').result;
+        const result = generateExtensions({ ...data, classInfo, jsonWild: json });
+        assert.ok(result.includes('akey.hour * 60 + akey.minute'));
+        assert.ok(result.includes('bkey.hour * 60 + bkey.minute'));
+        assert.ok(!result.includes('akey.hour + 60'));
+    });
 });

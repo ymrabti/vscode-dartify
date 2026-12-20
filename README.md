@@ -1,6 +1,6 @@
 # Dartify
 
-Turn the JSON in the active editor into Dart models: a class, a field enum, list sorting, and — when you ask for it — Flutter create/edit forms with a screen state and a view.
+Turn the JSON in the active editor into Dart models: a class, a field enum, value enums, list sorting, and — when you ask for it — Flutter create/edit forms with a screen state and a view.
 
 ![Dartify](https://github.com/ymrabti/vscode-dartify/blob/master/assets/dartify_02.jpg?raw=true)
 
@@ -10,12 +10,14 @@ Open a JSON file in a Flutter workspace, run **DARTIFY: Generate classes** (`Ctr
 
 | Prompt | Files |
 | --- | --- |
-| Separate files: **No Thanks** | One buffer, replacing the selection or the whole document: classes, enums, extensions, and the form files when forms are on. |
+| Separate files: **No Thanks** | One buffer, replacing the selection or the whole document: classes, enums, extensions, and the form files when Pharmagest forms are on. |
 | Separate files: **Yes Please** | Next to the JSON, named from its basename: `classes.dart`, `enums.dart`, `extensions.dart`, `export.dart`. Forms also write `states.dart` and `views.dart`. |
 
 Separate files require the active document to be JSON. The first workspace `pubspec.yaml` supplies the package name used in `package:<name>/lib.dart`.
 
-With forms on, the root class extends `PharmagestAbstractModel` and the widgets, reducers, and translations come from that app stack (`form_plus`, `flutter_form_builder`, `power_geojson`, `faker`, and the symbols in `lib.dart`). Without forms, you still get `power_geojson` for `toString` and `faker` inside `random()`.
+Answer **No Thanks** to **Generate Pharmagest forms** (the default) for **Models** mode: classes, field enums, value enums, `copyWith`, JSON, equality, and `toString` with no Pharmagest, `faker`, or `power_geojson` imports. A model file only imports `package:flutter/foundation.dart` for `listEquals` and `package:flutter/material.dart` for `TimeOfDay` when those types are used.
+
+Answer **Yes Please** for **Forms** mode: the root class extends `PharmagestAbstractModel` and the widgets, reducers, and translations come from that app stack (`form_plus`, `flutter_form_builder`, `power_geojson`, `faker`, and the symbols in `lib.dart`). `random()`, `toMap` / `fromMap`, and `searchFields()` belong to Forms mode.
 
 ## The rules
 
@@ -25,36 +27,38 @@ Parsing lives in `src/get_infos.js`. Emission lives in `src/dartiding/`. A sampl
 
 | JSON key | Dart field | Wire name in `toJson` / `fromJson` |
 | --- | --- | --- |
-| `name` | `name` | `UserEnum.name.name` → `"name"` |
-| `hired_at` | `hired_at` | `"hired_at"` |
-| `_nickname` | `nickname` | `"nickname"` |
-| `nom$` | `nom` | `"nom"` |
+| `name` | `name` | `"name"` |
+| `hired_at` | `hiredAt` | `"hired_at"` |
+| `_nickname` | `nickname` | `"_nickname"` |
+| `nom$` | `nom` | `"nom$"` |
 | nested `profile` | class `Profile` | — |
 
-Field names keep `_`. Class names split on `_`, `$`, and other punctuation, then PascalCase the pieces (`ob_person` → `ObPerson`). A leading symbol or digit is dropped. Fields are emitted longest name first.
+Field names split on `_` and other punctuation, then camelCase the pieces (`hired_at` → `hiredAt`). Class names split on `_`, `$`, and other punctuation, then PascalCase the pieces (`ob_person` → `ObPerson`). A leading symbol or digit is dropped. Fields are emitted in JSON key order.
 
-The enum member name is the JSON key the model reads and writes. A leading `_` and a trailing `$` do not survive into that name, so those keys do not round-trip. See [enhance.md](enhance.md).
+The enum member name is a legal Dart identifier. `toJson` / `fromJson` use the original JSON key (`wireName`) as a string literal, so `_nickname` and `nom$` round-trip. A nested class whose key collides with an already emitted class gets a numeric suffix (`Profile2`).
 
 ### Types
 
 | Sample value | Dart type |
 | --- | --- |
 | `"Ada"` | `String` |
-| `"2024-01-01"` or an ISO datetime | `DateTime` |
-| `"09:30"` or `"9:30 AM"` | `TimeOfDay` |
+| `"2024-01-01"` or an ISO date/datetime | `DateTime` |
+| `"09:30"` (`HH:mm`) | `TimeOfDay` |
 | `22` | `int` |
 | `9.5` | `double` |
 | `true` | `bool` |
 | `{ "city": "Rabat" }` | a new class named from the key |
-| `["a", "b"]` | `List<String>` (type of the first element) |
+| `["a", "b", "a"]` | a value enum, e.g. `List<UserTagsEnum>` |
+| `["x", "y"]` (many distinct strings) | `List<String>` (type of the first element) |
+| `[1, "two"]` | `List<dynamic>` with a warning in the channel |
 | `[]` | `List<dynamic>` |
-| `null` | `dynamic` |
+| `null` | `dynamic?` |
 
-`1.0` is an `int`, because the check is “this number is a whole number”. A date is anything `Date.parse` accepts. Nested objects with the same parameter list reuse one class. Two objects that differ only by a sample value stay two classes, because the sample is part of that comparison.
+`1.0` is an `int`, because the check is “this number is a whole number”. Only an ISO date or datetime (`YYYY-MM-DD` with an optional time) is a `DateTime`. Nested objects with the same parameter list (names and types only) reuse one class. A list whose elements are a handful (2–10) of distinct strings emits an enhanced `enum` with a `wireName` and `fromWire` helper.
 
 ### Nullability
 
-Fields are required and non-nullable. A key that **starts with `_`** is optional: the underscore is removed, the type gains `?`, the constructor drops `required`, and `toJson` omits the entry when the value is null.
+Fields are required and non-nullable unless a key **starts with `_`** or its sample value is `null`. A leading underscore marks optional: the field name drops it, the wire name keeps it, the type gains `?`, the constructor drops `required`, and `toJson` omits the entry when the value is null. A `null` sample becomes `dynamic?`.
 
 ```json
 { "_nickname": "A", "name": "Ada" }
@@ -67,21 +71,20 @@ final String name;
 
 ### The `$` mark
 
-A key that **ends with `$`** is flagged sortable and searchable. The flag is a comment on the sort branch today. `searchFields()`, when forms are on, lists every built-in field on the root class.
+A key that **ends with `$`** is flagged sortable and searchable. `sorty` only emits comparators for `$` fields, and `searchFields()` (Forms mode, root class) lists only `$` marked built-in fields.
 
 ### Each class
 
 Every class is emitted with `final` fields and:
 
 - a constructor
-- `copyWith`
-- `toJson` / `fromJson`, keyed by `${ClassName}Enum`
-- `random()` (`faker` for names, emails, images, urls, passwords; `null` for optional fields)
-- `toString` via `PowerJSON(toJson()).toText()`
+- `copyWith` (nullable fields use a private sentinel so `null` can be written)
+- `toJson` / `fromJson`, keyed by the literal wire name
+- `toString` (`toJson().toString()` in Models mode; `PowerJSON` in Forms mode)
 - `==` (`listEquals` for lists)
-- `hashCode` via `Object.hash` (the first 19 fields)
+- `hashCode` via `Object.hashAll` (every field counts)
 
-The original JSON is left in a block comment above the classes. Nested classes are printed before the class that contains them.
+Forms mode adds `random()` (`faker` for names, emails, images, urls, passwords; `null` for optional fields), `toMap` / `fromMap`, and `searchFields()`. The original JSON is left in a block comment above the classes. The root class is printed first, then nested classes.
 
 `fromJson` for scalars:
 
@@ -90,30 +93,33 @@ The original JSON is left in a block comment above the classes. Nested classes a
 | `String`, `bool` | `as String` / `as bool` | `as String?` / `as bool?` |
 | `int`, `double` | `int.parse` / `double.parse` on the stringified value | `tryParse` |
 | `DateTime` | `DateTime.parse` | `DateTime.tryParse` |
-| `TimeOfDay` | `TimeOfDay.fromDateTime(DateTime.parse(...))` | a null-checking closure around `tryParse` |
+| `TimeOfDay` | `TimeOfDay(hour: int.parse(...), minute: int.parse(...))` from `HH:mm` | `null` when the entry is null, otherwise the same parser |
 | nested class | `Profile.fromJson(json[...] as Map<String, Object?>)` | `null` when the entry is null |
+| value enum | `EnumName.fromWire(...)` | `null` when the entry is null |
 | `List<T>` | `.map` over the list | empty list when the entry is null |
+
+`fromMap` uses the same parsers as `fromJson`; only the map keys differ (form field names).
 
 ### Enums and list sorting
 
-Each class gets `${ClassName}Enum` with one member per field, plus `none`.
+Each class gets `${ClassName}Enum` with one member per field, plus `none`. String lists with a small set of distinct values also get a value enum (for example `UserTagsEnum`) with a `wireName` and `fromWire`.
 
-`extension UserSort on List<User>` adds `sorty(UserEnum caseField, {bool desc = false})`. Built-in fields compare with `compareTo`, numeric subtraction, or a bool mapped to `0`/`1`. Nested fields get an empty branch and fall through to `0`. The method sorts the list in place and returns it.
+`extension UserSort on List<User>` adds `sorty(UserEnum caseField, {bool desc = false})`. It returns a new list (the receiver is not mutated). Only `$` marked built-in fields get comparators: `compareTo` for strings and dates, `hour * 60 + minute` for `TimeOfDay`, subtraction for numbers, and `0`/`1` for bools.
 
 ### Forms, state, and views
 
-Answer **Yes Please** to **Generate Flutter Forms** and, for every class, Dartify also emits:
+Answer **Yes Please** to **Generate Pharmagest forms** and, for every class, Dartify also emits:
 
 | Piece | Role |
 | --- | --- |
-| `toMap` / `fromMap` | Form values. `int` and `double` are stringified on the way out. |
-| Root `searchFields()` | Built-in field names, each wrapped as `'$field'`. |
+| `toMap` / `fromMap` | Form values. `int` and `double` are stringified on the way out; `fromMap` parses with the same helpers as `fromJson`. |
+| Root `searchFields()` | `$` marked built-in field names, each wrapped as `'$field'`. |
 | `${Class}EnumX` | `labelTranslation` and `hintTranslation` via `translate(AppTranslation.<field>)`. |
 | `${Class}FormCreation` / `${Class}FormEdition` | `FormBuilder` screens. Create submits `fromMap`. Edit submits `fromMap` and passes `widget.initial.id`. |
 | `${Class}_Views` | `StoreBuilder<AppState>` wrappers that dispatch add and update actions. |
 | `ScreenState${Class}` | List, sort field, sort direction, `initState` (25 `random()` rows), `emptyState`, and a reducer. |
 
-The root constructor gains `required super.id`. That `id` is not read from your JSON.
+The root constructor gains `required super.id` only when the JSON has no `id`. When synthetic, `fromJson` reads `json['id'] as String?`.
 
 Form widgets follow the sample:
 
@@ -125,7 +131,7 @@ Form widgets follow the sample:
 | bool | `FormPlusCheckbox` |
 | object or list | `FormPlusSearchableDropdown`, filled with `random()` rows |
 
-Dropdowns for objects and lists get `dropdownBuilder`, `itemAsString`, and ten generated items. Email, URL, and phone samples stay `String`; they only change which `faker` helper `random()` calls. The phone widget is present in source and commented out.
+Dropdowns for objects and lists get `dropdownBuilder`, `itemAsString`, and ten generated items; value-enum dropdowns use the enum's `values`. Email, URL, and phone samples stay `String`; they only change which `faker` helper `random()` calls. The phone widget is present in source and commented out.
 
 ## A model, as emitted
 
@@ -141,54 +147,83 @@ Input:
 }
 ```
 
-Root class name `User`, forms off. The templates do not run `dart format`. This is the same model, spaced so it can be read:
+Root class name `User`, Models mode (forms off). The templates do not run `dart format`. This is the same model, spaced so it can be read:
 
 ```dart
+import 'package:flutter/foundation.dart' show listEquals;
+
+const Object _dartifyUnset = Object();
+
 class User {
-  final String? nickname;
-  final Profile profile;
-  final List<String> tags;
   final String name;
+  final String? nickname;
   final int age;
+  final List<UserTagsEnum> tags;
+  final Profile profile;
 
   User({
-    this.nickname,
-    required this.profile,
-    required this.tags,
     required this.name,
+    this.nickname,
     required this.age,
+    required this.tags,
+    required this.profile,
   });
+
+  User copyWith({
+    String? name,
+    Object? nickname = _dartifyUnset,
+    int? age,
+    List<UserTagsEnum>? tags,
+    Profile? profile,
+  }) {
+    return User(
+      name: name ?? this.name,
+      nickname: identical(nickname, _dartifyUnset) ? this.nickname : nickname as String?,
+      age: age ?? this.age,
+      tags: tags ?? this.tags,
+      profile: profile ?? this.profile,
+    );
+  }
 
   Map<String, Object?> toJson() {
     return <String, Object?>{
-      if (nickname != null) UserEnum.nickname.name: nickname,
-      UserEnum.profile.name: profile.toJson(),
-      UserEnum.tags.name: tags,
-      UserEnum.name.name: name,
-      UserEnum.age.name: age,
+      'name': name,
+      if (nickname != null) '_nickname': nickname,
+      'age': age,
+      'tags': tags.map<String>((e) => e.wireName).toList(),
+      'profile': profile.toJson(),
     };
   }
 
   factory User.fromJson(Map<String, Object?> json) {
     return User(
-      nickname: json[UserEnum.nickname.name] as String?,
-      profile: Profile.fromJson(json[UserEnum.profile.name] as Map<String, Object?>),
-      tags: (json[UserEnum.tags.name] as List<Object?>)
-          .map((Object? el) => el as String)
+      name: json['name'] as String,
+      nickname: json['_nickname'] as String?,
+      age: int.parse('${json['age']}'),
+      tags: (json['tags'] as List<dynamic>)
+          .map<UserTagsEnum>((dynamic data) => UserTagsEnum.fromWire(data as String))
           .toList(),
-      name: json[UserEnum.name.name] as String,
-      age: int.parse('${json[UserEnum.age.name]}'),
+      profile: Profile.fromJson(json['profile'] as Map<String, Object?>),
     );
   }
 }
 
-enum UserEnum { nickname, profile, tags, name, age, none }
+enum UserTagsEnum {
+  a('a'),
+  b('b');
+
+  const UserTagsEnum(this.wireName);
+  final String wireName;
+
+  static UserTagsEnum fromWire(String value) =>
+      UserTagsEnum.values.firstWhere((e) => e.wireName == value);
+}
 ```
 
-`Profile` is emitted the same way, with `ProfileEnum`. `copyWith`, `random`, `toString`, `==`, and `hashCode` are on every class.
+`Profile` is emitted the same way, with `ProfileEnum`. `copyWith`, `toString`, `==`, and `hashCode` are on every class.
 
 ## Where a run is logged
 
-The **Dartify** channel records each file written, an in-editor replace, a cancelled class name, a non-JSON separate-file attempt, and the stack when `JSON.parse` fails. The information and error popups are still there.
+The **Dartify** channel records each file written, an in-editor replace, a cancelled class name, a non-JSON separate-file attempt, and the stack when `JSON.parse` fails. It also logs parsing decisions: wire name versus field name, samples treated as `DateTime` or `TimeOfDay`, empty or heterogeneous lists, reused classes, and class-name collisions. The information and error popups are still there; a failed write skips the success popup.
 
 The plan for tightening these rules and cleaning the generator is [enhance.md](enhance.md).
