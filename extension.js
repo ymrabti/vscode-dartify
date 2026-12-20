@@ -12,6 +12,8 @@ const {
     generateStates,
 } = require('./src/dartiding');
 
+const output = vscode.window.createOutputChannel('Dartify');
+
 function flutterProjectName() {
     const workspaceFolders = vscode.workspace.workspaceFolders;
     if (!workspaceFolders || workspaceFolders.length === 0) {
@@ -48,6 +50,7 @@ function activate(context) {
             const selection = editor.selection;
             const textSelected = editor.document.getText(selection);
             const textt = !textSelected ? text : textSelected;
+            output.show(true);
             try {
                 const json = JSON.parse(textt.trim());
                 const className = await vscode.window.showInputBox({
@@ -112,8 +115,10 @@ function activate(context) {
                         editor.edit((builder) => {
                             builder.replace(!textSelected ? allDocument : selection, dart);
                         });
+                        output.appendLine('Wrote generated Dart into the editor.');
                     } else {
                         if (editor.document.languageId !== 'json') {
+                            output.appendLine('Separate files need a JSON file.');
                             vscode.window.showErrorMessage('Must a json file.');
                             return;
                         }
@@ -127,7 +132,9 @@ function activate(context) {
 
                                 try {
                                     fs.writeFileSync(filePath, file.content, 'utf8');
+                                    output.appendLine(`Wrote ${filePath}`);
                                 } catch (err) {
+                                    output.appendLine(`Error writing file ${filePath}: ${err}`);
                                     vscode.window.showErrorMessage(
                                         `Error writing file ${filePath}: ${err}`,
                                     );
@@ -144,24 +151,30 @@ function activate(context) {
                                     .join('\n'),
                                 'utf8',
                             );
+                            output.appendLine(`Wrote ${filePath}`);
                         } catch (err) {
+                            output.appendLine(`Error writing file ${filePath}: ${err}`);
                             vscode.window.showErrorMessage(
                                 `Error writing file ${filePath}: ${err}`,
                             );
                         }
                     }
+                    output.appendLine('Classes generated.');
                     vscode.window.showInformationMessage(`Classes Generated Successfully 🙈✔️`);
                 } else {
+                    output.appendLine('Interrupted.');
                     vscode.window.showErrorMessage(`Interrompted 💢❌`);
                 }
             } catch (error) {
-                console.log(error);
+                output.appendLine(
+                    error instanceof Error ? error.stack || error.message : String(error),
+                );
                 vscode.window.showErrorMessage('Invalid Json Formatter');
             }
         },
     );
 
-    context.subscriptions.push(disposable1);
+    context.subscriptions.push(disposable1, output);
 }
 async function selectFile() {
     const currentFolder = vscode.workspace.rootPath; // Get the current workspace folder
