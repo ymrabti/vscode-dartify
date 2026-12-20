@@ -5,6 +5,8 @@ All notable changes to the "DARTIFY: JSON to DART data model" extension will be 
 Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how to structure this file.
 
 ## [Unreleased]
+
+## [1.1.0] - 2026-12-20
 ### Fixed
 - JSON keys round-trip via `wireName`: `toJson` / `fromJson` use the original key while enum members stay legal Dart identifiers.
 - `_` marks optional only; the wire name keeps the underscore.
