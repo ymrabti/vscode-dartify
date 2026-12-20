@@ -132,7 +132,6 @@ function getRandomFactory(value, key, dataType, optional, l = 0) {
 
 function getAdditionalParameters(value, dataType, key, optional, level = 1) {
     if (typeof value == 'string') {
-        level > 1 && console.table({ value, dataType });
         if (isDate(value)) {
             var parsedDate = new Date(value);
             var isDateTime =
