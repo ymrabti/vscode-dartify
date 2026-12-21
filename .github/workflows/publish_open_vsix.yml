@@ -4,7 +4,13 @@ on:
     push:
         tags:
             - "v*.*.*" # triggers on tags like v1.0.0
-    workflow_dispatch: # allows manual trigger from GitHub UI
+    workflow_dispatch:
+        inputs:
+            publish_open_vsx:
+                description: Publish to Open VSX (disable when retrying Marketplace only)
+                required: false
+                default: true
+                type: boolean
 
 jobs:
     publish:
@@ -29,7 +35,8 @@ jobs:
               run: npx vsce package -o outs --no-yarn
 
             - name: Publish to Open VSX
+              if: github.event_name != 'workflow_dispatch' || inputs.publish_open_vsx
               run: npx ovsx publish outs/*.vsix -p ${{ secrets.OVSX_PAT }}
 
             - name: Publish to VS Code Marketplace
-              run: npx @vscode/vsce publish --oidc
+              run: npx --yes @vscode/vsce@4.1.1 publish --oidc

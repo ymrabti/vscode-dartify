@@ -241,4 +241,4 @@ The plan for tightening these rules and cleaning the generator is [enhance.md](e
 
 ## Publishing
 
-Pushing a version tag publishes the extension to both Open VSX and the VS Code Marketplace. Open VSX requires the `OVSX_PAT` repository secret. Marketplace publishing uses GitHub OIDC: configure a [Trusted Publishing policy](https://marketplace.visualstudio.com/manage) for publisher `YOUMTINET`, repository `ymrabti/vscode-dartify`, and workflow `publish_open_vsix.yml`, with no environment.
+Pushing a version tag publishes the extension to both Open VSX and the VS Code Marketplace. Open VSX requires the `OVSX_PAT` repository secret. Marketplace publishing uses GitHub OIDC: configure a [Trusted Publishing policy](https://marketplace.visualstudio.com/manage) for publisher `YOUMTINET`, repository `ymrabti/vscode-dartify`, and workflow `publish_open_vsix.yml`, with no environment. When manually retrying a partially failed release, disable **Publish to Open VSX** if that version was already published there.
