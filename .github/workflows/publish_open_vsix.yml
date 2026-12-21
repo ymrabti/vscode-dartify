@@ -1,4 +1,4 @@
-name: Publish to Open VSX
+name: Publish to VS Code marketplaces
 
 on:
     push:
@@ -9,6 +9,9 @@ on:
 jobs:
     publish:
         runs-on: ubuntu-latest
+        permissions:
+            contents: read
+            id-token: write
 
         steps:
             - name: Checkout repository
@@ -27,3 +30,6 @@ jobs:
 
             - name: Publish to Open VSX
               run: npx ovsx publish outs/*.vsix -p ${{ secrets.OVSX_PAT }}
+
+            - name: Publish to VS Code Marketplace
+              run: npx @vscode/vsce publish --oidc

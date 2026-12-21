@@ -238,3 +238,7 @@ enum UserTagsEnum {
 The **Dartify** channel records each file written, an in-editor replace, a cancelled class name, a non-JSON separate-file attempt, and the stack when `JSON.parse` fails. It also logs parsing decisions: wire name versus field name, samples treated as `DateTime` or `TimeOfDay`, empty or heterogeneous lists, reused classes, and class-name collisions. The information and error popups are still there; a failed write skips the success popup.
 
 The plan for tightening these rules and cleaning the generator is [enhance.md](enhance.md).
+
+## Publishing
+
+Pushing a version tag publishes the extension to both Open VSX and the VS Code Marketplace. Open VSX requires the `OVSX_PAT` repository secret. Marketplace publishing uses GitHub OIDC: configure a [Trusted Publishing policy](https://marketplace.visualstudio.com/manage) for publisher `YOUMTINET`, repository `ymrabti/vscode-dartify`, and workflow `publish_open_vsix.yml`, with no environment.
