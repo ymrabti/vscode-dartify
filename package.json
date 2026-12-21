@@ -2,7 +2,7 @@
     "name": "dartifyjson",
     "displayName": "DARTIFY: JSON to DART data model",
     "description": "Advanced JSON to Dart models generator. Generates null-safe classes, Flutter Forms, Enums, Extensions, and States. Supports nested structures and lists.",
-    "version": "1.1.0",
+    "version": "1.1.1",
     "author": {
         "name": "Younes MRabti",
         "email": "admin@youmti.net",
@@ -25,7 +25,7 @@
         "lint": "eslint .",
         "lint:fix": "eslint . --fix",
         "prebi": "vsce package -o outs --no-yarn",
-        "bi": "code --install-extension outs/dartifyjson-1.1.0.vsix",
+        "bi": "code --install-extension outs/dartifyjson-1.1.1.vsix",
         "prepublish": "yarn run prebi",
         "publish": "ovsx publish",
         "test": "node ./test/runTest.js",

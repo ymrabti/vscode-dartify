@@ -6,6 +6,10 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-21
+### Added
+- Publish tagged releases to the VS Code Marketplace using GitHub Trusted Publishing.
+
 ## [1.1.0] - 2026-12-20
 ### Fixed
 - JSON keys round-trip via `wireName`: `toJson` / `fromJson` use the original key while enum members stay legal Dart identifiers.
